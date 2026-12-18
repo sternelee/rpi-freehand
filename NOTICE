@@ -1,0 +1,9 @@
+rpi-freehand
+Copyright (c) 2026 Sterne Lee
+
+The Freehand system prompt in src/prompt.rs is adapted from FreeHand's
+src/freehand/prompt.md (https://github.com/microsoft/FreeHand), MIT,
+© Microsoft Corporation, via seandavi/pi-freehand (MIT).
+
+The extension design and behavior follow seandavi/pi-freehand:
+https://github.com/seandavi/pi-freehand (MIT).
