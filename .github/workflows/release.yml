@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'rpi-freehand-v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            target: x86_64-pc-windows-msvc
+          - runner: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-22.04-arm
+            target: aarch64-unknown-linux-gnu
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - runner: macos-15
+            target: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - name: Build and package asset
+        env:
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: python scripts/release-asset.py package --target "${{ matrix.target }}" --repository "$REPOSITORY" --tag "$TAG" --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  musl:
+    name: Build x86_64-unknown-linux-musl
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and package inside a musl toolchain container
+        env:
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            -e REPOSITORY -e TAG \
+            rust:alpine \
+            sh -ec 'apk add --no-cache git build-base python3 && git config --global --add safe.directory /workspace && python3 scripts/release-asset.py package --target x86_64-unknown-linux-musl --repository "$REPOSITORY" --tag "$TAG" --out dist'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-x86_64-unknown-linux-musl
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publish release
+    needs: [build, musl]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Assemble the release manifest
+        env:
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: python scripts/release-asset.py assemble --dir artifacts --out dist/rpi-extension.json --repository "$REPOSITORY" --tag "$TAG"
+      - name: Create draft release, upload archives, then manifest, then publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPOSITORY" --draft --title "$TAG" --notes "Prebuilt rpi-freehand release $TAG"
+          fi
+          shopt -s nullglob
+          archives=(artifacts/*.zip artifacts/*.tar.gz)
+          if [ "${#archives[@]}" -ne 6 ]; then
+            echo "expected 6 archives, found ${#archives[@]}: ${archives[*]}" >&2
+            exit 1
+          fi
+          gh release upload "$TAG" "${archives[@]}" --repo "$REPOSITORY" --clobber
+          gh release upload "$TAG" dist/rpi-extension.json --repo "$REPOSITORY" --clobber
+          if [ "$(gh release view "$TAG" --repo "$REPOSITORY" --json isDraft --jq .isDraft)" = "true" ]; then
+            gh release edit "$TAG" --repo "$REPOSITORY" --draft=false
+          fi

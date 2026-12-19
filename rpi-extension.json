@@ -1,0 +1,8 @@
+{
+  "name": "rpi-freehand",
+  "description": "为 rpi 提供 FreeHand 模式：只保留 bash 与 MCP 工具、极简提示词，以及自动汇总嵌套 rpi 运行用量的计量表。",
+  "descriptionEn": "FreeHand mode for rpi: bash and MCP tools, a minimal prompt, and a meter that rolls up usage from nested rpi runs.",
+  "version": "0.1.0",
+  "type": "extension",
+  "license": "MIT"
+}
