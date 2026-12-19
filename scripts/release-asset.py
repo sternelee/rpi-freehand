@@ -164,7 +164,7 @@ def verify_archive(archive, dist, library_path):
         if dist["format"] == "zip":
             with zipfile.ZipFile(archive) as bundle:
                 names = bundle.namelist()
-                bundle.extractall(destination, filter="data")
+                bundle.extractall(destination)
         elif dist["format"] == "tar.gz":
             with tarfile.open(archive, "r:gz") as bundle:
                 names = bundle.getnames()
