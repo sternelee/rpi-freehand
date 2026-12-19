@@ -26,6 +26,7 @@ pub struct MarkerPayload {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     pub turns: u64,
+    #[serde(default)]
     pub depth: u32,
     /// False when written before a final answer (each turn, or killed, timed out, errored).
     pub complete: bool,

@@ -124,14 +124,17 @@ impl Catalog {
 
 fn candidate_paths() -> Vec<PathBuf> {
     let mut paths = Vec::new();
+    let home = std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from);
     let agent_dir = std::env::var_os("RPI_CODING_AGENT_DIR")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".rpi/agent")));
+        .or_else(|| home.as_ref().map(|h| h.join(".rpi/agent")));
     if let Some(dir) = agent_dir {
         paths.push(dir.join("models.json"));
     }
-    if let Some(home) = std::env::var_os("HOME") {
-        paths.push(PathBuf::from(home).join(".rpi/models.json"));
+    if let Some(home) = home {
+        paths.push(home.join(".rpi/models.json"));
     }
     paths
 }

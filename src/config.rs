@@ -124,9 +124,7 @@ pub fn env_value(env: &dyn Fn(&str) -> Option<String>, key: &str) -> Option<Stri
 
 pub fn read_config(env: &dyn Fn(&str) -> Option<String>) -> Config {
     let tools = read_tools(env_value(env, "TOOLS").as_deref());
-    let max_depth = num(env_value(env, "MAX_DEPTH").as_deref())
-        .filter(|n| *n >= 0.0)
-        .map(|n| n.trunc() as u32);
+    let max_depth = num(env_value(env, "MAX_DEPTH").as_deref()).map(|n| n.max(0.0).trunc() as u32);
     let price_as = env_value(env, "PRICE_AS").and_then(|pa| {
         let i = pa.find('/')?;
         if i == 0 || i + 1 >= pa.len() {

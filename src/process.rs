@@ -10,12 +10,17 @@ where
 {
     for arg in args {
         let arg = arg.as_ref();
+        if arg == "--" {
+            break;
+        }
         if arg == "--freehand" {
             return true;
         }
         if let Some(value) = arg.strip_prefix("--freehand=") {
             let value = value.trim().to_ascii_lowercase();
-            return !matches!(value.as_str(), "0" | "false" | "no" | "off" | "");
+            if !matches!(value.as_str(), "0" | "false" | "no" | "off" | "") {
+                return true;
+            }
         }
     }
     false
@@ -70,7 +75,7 @@ where
     if force_tui {
         return false;
     }
-    if print_flag || matches!(mode.as_deref(), Some("text")) {
+    if print_flag {
         return true;
     }
     !(stdin_tty && stdout_tty)
@@ -88,13 +93,16 @@ mod tests {
         assert!(!args_have_freehand(["rpi"]));
         assert!(!args_have_freehand(["rpi", "--freehand=false"]));
         assert!(!args_have_freehand(["rpi", "--freehand=0"]));
+        assert!(!args_have_freehand(["rpi", "--", "--freehand"]));
+        assert!(args_have_freehand(["rpi", "--freehand=0", "--freehand"]));
     }
 
     #[test]
     fn print_mode_follows_rpi_resolution_rules() {
         assert!(is_print_mode(["rpi", "-p"], true, true, false));
         assert!(is_print_mode(["rpi", "--print"], true, true, false));
-        assert!(is_print_mode(["rpi", "--mode", "text"], true, true, false));
+        assert!(!is_print_mode(["rpi", "--mode", "text"], true, true, false));
+        assert!(is_print_mode(["rpi", "--mode", "text"], true, false, false));
         assert!(is_print_mode(["rpi"], false, true, false));
         assert!(is_print_mode(["rpi"], true, false, false));
         assert!(!is_print_mode(["rpi"], true, true, false));
